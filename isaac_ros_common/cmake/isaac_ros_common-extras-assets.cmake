@@ -12,13 +12,19 @@
 #  * The script must support a "--print-install-paths" arg that does nothing except printing a
 #    space-separated list of all outputs produced by the script. This is used to handle build
 #    dependencies.
+#  * Optional DEPENDS inputs (for example, an asset manifest) invalidate installed assets.
 function(install_isaac_ros_asset TARGET_NAME)
+  cmake_parse_arguments(PARSE_ARGV 1 ASSET "" "" "DEPENDS")
 
   set(INSTALL_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/asset_scripts/${TARGET_NAME}.sh")
 
   if(NOT EXISTS "${INSTALL_SCRIPT}")
     message(FATAL_ERROR "File not found: ${INSTALL_SCRIPT}")
   endif()
+
+  set(INSTALL_INPUTS "${INSTALL_SCRIPT}" ${ASSET_DEPENDS})
+  # Re-read the output list when a manifest or installer changes.
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${INSTALL_INPUTS})
 
   message(STATUS "Install script path: ${INSTALL_SCRIPT}")
 
@@ -39,14 +45,21 @@ function(install_isaac_ros_asset TARGET_NAME)
 
   message(STATUS "Installing asset: ${OUTPUT_PATHS}")
 
-  # Add a command with a cmake-recognized output that calls the script
+  # A successful verification may reuse unchanged files. Track completion separately
+  # so their old timestamps do not cause installation on every subsequent build.
+  set(INSTALL_STAMP "${CMAKE_CURRENT_BINARY_DIR}/${TARGET_NAME}.stamp")
+  set(INSTALL_DRIVER "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/isaac_ros_common-install-asset.cmake")
   add_custom_command(
-    OUTPUT ${OUTPUT_PATHS}
-    COMMAND ${INSTALL_SCRIPT}
+    OUTPUT "${INSTALL_STAMP}" ${OUTPUT_PATHS}
+    COMMAND "${CMAKE_COMMAND}"
+      "-DINSTALL_SCRIPT=${INSTALL_SCRIPT}" "-DINSTALL_STAMP=${INSTALL_STAMP}"
+      -P "${INSTALL_DRIVER}"
+    DEPENDS ${INSTALL_INPUTS} "${INSTALL_DRIVER}"
+    VERBATIM
   )
 
-  # Hook the command up with a target
-  add_custom_target("${TARGET_NAME}" ALL DEPENDS ${OUTPUT_PATHS})
+  # Keep the outputs as dependencies so deleting an asset triggers installation.
+  add_custom_target("${TARGET_NAME}" ALL DEPENDS "${INSTALL_STAMP}" ${OUTPUT_PATHS})
 
   # Register the install script as an ament resource such that it can
   # be retrieved by other packages.

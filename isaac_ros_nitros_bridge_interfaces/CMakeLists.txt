@@ -34,9 +34,7 @@ ament_auto_find_build_dependencies()
 find_package(rosidl_default_generators REQUIRED)
 rosidl_generate_interfaces(${PROJECT_NAME}
   msg/NitrosBridgeImage.msg
-  msg/NitrosBridgeTensorList.msg
-  msg/NitrosBridgePointCloud.msg
-  DEPENDENCIES std_msgs isaac_ros_tensor_list_interfaces sensor_msgs
+  DEPENDENCIES std_msgs
 )
 ament_export_dependencies(rosidl_default_runtime)
 
