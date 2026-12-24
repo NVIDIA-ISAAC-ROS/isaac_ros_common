@@ -72,7 +72,7 @@ class CPUProfiler(Profiler):
         """
         Return a labelled dictionary of results parsed from the logfile.
 
-        This should only be called after calling start_profiling() and stop_profiling().
+        Read an existing log or use the latest stopped profiling session.
 
         Returns
         -------
@@ -83,7 +83,7 @@ class CPUProfiler(Profiler):
         assert not self.is_running, 'Cannot collect results until profiler has been stopped!'
 
         logfile_path = self.logfile_path if logfile_path is None else logfile_path
-        assert self.logfile_path is not None, 'No logfile to read results from!'
+        assert logfile_path is not None, 'No logfile to read results from!'
 
         data = {}
         with open(logfile_path) as logfile:
@@ -91,7 +91,7 @@ class CPUProfiler(Profiler):
             for line in logfile.readlines():
                 # Remove brackets from line before splitting entries by comma
                 cpu_values.append(np.mean([float(v)
-                                  for v in line[1:-2].split(',')]))
+                                  for v in line.strip()[1:-1].split(',')]))
 
             cpu_values = np.array(cpu_values)
             data['cpu_mean'] = np.mean(cpu_values)

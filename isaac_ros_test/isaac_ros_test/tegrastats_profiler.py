@@ -19,6 +19,7 @@
 
 from datetime import datetime
 import os
+from pathlib import Path
 import re
 import subprocess
 from typing import Dict
@@ -41,8 +42,17 @@ class TegrastatsProfiler(Profiler):
             Path to invoke the profiler binary
 
         """
+        super().__init__()
         self.tegrastats_path = command_path
-        self.profiler_running = False
+
+    @property
+    def profiler_running(self) -> bool:
+        """Return the running state exposed by Profiler."""
+        return self.is_running
+
+    @profiler_running.setter
+    def profiler_running(self, value: bool) -> None:
+        self.is_running = value
 
     def start_profiling(self, interval: float, log_dir: str) -> str:
         """
@@ -67,6 +77,7 @@ class TegrastatsProfiler(Profiler):
             file_path = os.path.join(log_dir, file_name)
             subprocess.Popen([self.tegrastats_path, '--interval',
                               str(interval), '--logfile', file_path])
+            self.logfile_path = Path(file_path)
             self.profiler_running = True
             return file_path
         else:
@@ -78,6 +89,13 @@ class TegrastatsProfiler(Profiler):
         if self.profiler_running:
             subprocess.Popen([self.tegrastats_path, '--stop'])
             self.profiler_running = False
+
+    def get_results(self, logfile_path: Path = None) -> Dict[str, float]:
+        """Read an existing log or use the latest stopped profiling session."""
+        assert not self.is_running, 'Cannot collect results until profiler has been stopped!'
+        logfile_path = self.logfile_path if logfile_path is None else logfile_path
+        assert logfile_path is not None, 'No logfile to read results from!'
+        return self.print_profiling_results(str(logfile_path))
 
     def print_profiling_results(self, logfile_path: str) -> Dict[str, float]:
         """
