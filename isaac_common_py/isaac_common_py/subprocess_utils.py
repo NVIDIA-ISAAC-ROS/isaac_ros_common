@@ -105,18 +105,12 @@ def log_process_tail(process: subprocess.Popen, log_file: pathlib.Path, tail: in
 def log_process_none(process: subprocess.Popen, log_file: pathlib.Path) -> list[str]:
     """ Log nothing to stdout, but everything to the log file. """
     full_output = []
-    with log_file.open('w') as f:
-        while process.poll() is None:
-            ready, _, _ = select.select([process.stdout], [], [], 0.1)
-            if ready:
-                output = process.stdout.readline().strip('\n')
-                full_output.append(output)
-                f.write(output + '\n')
-                f.flush()
-
-        stdout, _ = process.communicate()
-        f.write(stdout)
-        f.flush()
+    # A child may have exited while its output is still buffered in the pipe.
+    with log_file.open('w') as f, process.stdout as stdout:
+        for line in stdout:
+            full_output.append(line.rstrip('\n'))
+            f.write(line)
+            f.flush()
 
     process.wait()
     return full_output
