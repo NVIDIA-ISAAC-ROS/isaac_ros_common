@@ -140,7 +140,9 @@ def main():
 
     # Write YAML data to the specified output path
     output_path = args.output
-    os.makedirs(os.path.dirname(output_path), exist_ok=True)
+    output_dir = os.path.dirname(output_path)
+    if output_dir:
+        os.makedirs(output_dir, exist_ok=True)
     with open(output_path, 'w') as f:
         yaml.dump(data, f)
 
