@@ -49,35 +49,31 @@ class PCDLoader:
             For example, if fields was 'x,y,z,rgb' the data will be formatted as: [[x,y,z,rgb]]
 
         """
-        # Read the PCD file
-        pcd_lines = []
+        header = {}
         with open(pcd_path, 'r') as pcd_file:
-            for pcd_line in pcd_file.readlines():
-                pcd_lines.append(pcd_line.strip().split(' '))
+            for line in pcd_file:
+                parts = line.split()
+                if not parts or parts[0].startswith('#'):
+                    continue
+                header[parts[0]] = parts[1:]
+                if parts[0] == 'DATA':
+                    break
 
-        # Assign relevant data to the PCD file
-        # This can be hardcoded since it won't vary
-        fields = pcd_lines[2]
-        sizes = pcd_lines[3]
-        types = pcd_lines[4]
-        counts = pcd_lines[5]
-        data_type = pcd_lines[10]
-        data = pcd_lines[11:]
+            if header.get('DATA') != ['ascii']:
+                raise ValueError('Expected DATA ascii in PCD header')
+            data = [line.split() for line in pcd_file if line.strip()]
 
-        # Ensure our assumptions about the PCD file is valid
-        assert data_type[1] == 'ascii'
-        for i in range(1, len(fields)):
-            assert fields[i] == 'x' or fields[i] == 'y' \
-                or fields[i] == 'z' or fields[i] == 'rgb'
-        for i in range(1, len(sizes)):
-            assert int(sizes[i]) == 4
-        for i in range(1, len(types)):
-            assert types[i] == 'F' or types[i] == 'U'
-        for i in range(1, len(counts)):
-            assert int(counts[i]) == 1
+        fields = header['FIELDS']
+        sizes = header['SIZE']
+        types = header['TYPE']
+        counts = header.get('COUNT', ['1'] * len(fields))
 
-        # Get rid of header
-        types = types[1:]
+        # Only scalar 32-bit fields are supported by the PointCloud2 conversion.
+        assert len(fields) == len(sizes) == len(types) == len(counts)
+        assert all(field in ('x', 'y', 'z', 'rgb') for field in fields)
+        assert all(int(size) == 4 for size in sizes)
+        assert all(field_type in ('F', 'U') for field_type in types)
+        assert all(int(count) == 1 for count in counts)
 
         # Convert the data to the necessary format
         for i in range(len(data)):
@@ -86,9 +82,6 @@ class PCDLoader:
                     data[i][j] = np.float32(data[i][j])
                 if types[j] == 'U':
                     data[i][j] = np.uintc(data[i][j])
-
-        # Get rid of header
-        fields = fields[1:]
 
         return fields, data
 
