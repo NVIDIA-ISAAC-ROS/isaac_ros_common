@@ -38,5 +38,5 @@ def create_workdir(base_path: pathlib.Path, version: str, allow_sudo=False) -> p
 
     latest_work_path = base_path / "latest"
     latest_work_path.unlink(missing_ok=True)
-    latest_work_path.symlink_to(work_path, target_is_directory=True)
+    latest_work_path.symlink_to(work_path.absolute(), target_is_directory=True)
     return work_path
