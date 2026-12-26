@@ -100,14 +100,19 @@ class TegrastatsProfiler(Profiler):
         gpu_values = []
         cpu_values = []
         with open(logfile_path) as file:
-            for line in file.readlines():
-                fields = line.split()
-                GPU = fields[13]
-                CPU = fields[9][1:-1]
-                gpu_values.append(float(GPU[:-1]))
-                cpu_array = re.split('%@[0-9]+[,]?', CPU)
-                cpu_array = [float(value) for value in cpu_array[:-1]]
-                cpu_values.append(np.mean(cpu_array))
+            for line in file:
+                # Optional fields and timestamps shift the positions of both measurements.
+                cpu = re.search(r'\bCPU\s+\[([^]]+)\]', line)
+                gpu = re.search(r'\bGR3D_FREQ\s+(\d+(?:\.\d+)?)\s*%', line)
+                if not cpu or not gpu:
+                    continue
+                # Offline cores have no percentage. Frequencies may be shared or per core.
+                loads = re.findall(r'(\d+(?:\.\d+)?)\s*%', cpu.group(1))
+                if loads:
+                    cpu_values.append(np.mean([float(value) for value in loads]))
+                    gpu_values.append(float(gpu.group(1)))
+            if not cpu_values:
+                raise ValueError('No paired CPU and GPU utilization samples in Tegrastats log')
             data['gpu_mean'] = np.mean(gpu_values)
             data['gpu_deviation'] = np.std(gpu_values)
             data['gpu_max'] = max(gpu_values)
