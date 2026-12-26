@@ -264,13 +264,15 @@ class JSONConversion:
         """
         image_json = JSONConversion.load_from_json(json_filepath)
 
-        # Load the main image data from a JSON-specified image file
-        image = CvBridge().cv2_to_imgmsg(cv2.imread(
-            str(json_filepath.parent / image_json['image'])))
-
-        image.encoding = image_json['encoding']
-
-        return image
+        # Preserve depth and alpha instead of relabeling an 8-bit BGR buffer.
+        encoding = image_json['encoding']
+        flags = cv2.IMREAD_UNCHANGED
+        if encoding in ('bgr8', 'rgb8', '8UC3'):
+            flags = cv2.IMREAD_COLOR
+        elif encoding in ('mono8', '8UC1'):
+            flags = cv2.IMREAD_GRAYSCALE
+        pixels = cv2.imread(str(json_filepath.parent / image_json['image']), flags)
+        return CvBridge().cv2_to_imgmsg(pixels, encoding=encoding)
 
     @staticmethod
     def save_image_to_json(
