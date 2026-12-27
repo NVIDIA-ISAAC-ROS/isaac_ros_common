@@ -183,20 +183,21 @@ class IsaacROSBaseTest(unittest.TestCase):
         expected : np.ndarray
             Expected image to match against
         threshold_fraction : float, optional
-            The fraction of allowable variation between the images, by default 0.01.
+            Maximum RMS error as a fraction of the 8-bit range, by default 0.01.
             A value of 0 means a pixel-perfect match is required. A value of 1 means
             that even the biggest possible difference (full-white against full-black)
             will count as a match.
 
         """
         self.assertTupleEqual(actual.shape, expected.shape)
-        # convert to int32 to prevent -ve overflow when input numpy array is of type uint8
-        difference = np.linalg.norm(actual.astype(np.int32) - expected.astype(np.int32))
-        threshold_pixels = threshold_fraction * actual.size * 255
+        # Compare RMS error to a fraction of the 8-bit range, independent of image size.
+        delta = np.subtract(actual, expected, dtype=np.float64)
+        np.square(delta, out=delta)
+        difference = np.sqrt(delta.mean()) if delta.size else 0.0
+        threshold_pixels = threshold_fraction * 255
         self.assertLessEqual(
             difference, threshold_pixels,
-            f'Image difference of {difference} pixels is larger than '
-            f'threshold of {threshold_pixels} pixels!'
+            f'Image RMS error of {difference} exceeds threshold {threshold_pixels}!'
         )
 
     def create_logging_subscribers(
