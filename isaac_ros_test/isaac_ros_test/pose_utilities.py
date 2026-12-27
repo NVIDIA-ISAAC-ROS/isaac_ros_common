@@ -58,20 +58,18 @@ class PoseUtilities:
         pose = Pose()
 
         # Generate random position
-        np.random.seed(seed)
-        pose.position.x = offset[0] + \
-            np.random.random_sample() / translation_scale
-        pose.position.y = offset[1] + \
-            np.random.random_sample() / translation_scale
-        pose.position.z = offset[2] + \
-            np.random.random_sample() / translation_scale
+        # Keep the existing seeded sequence local to the fixture.
+        rng = np.random.RandomState(seed)
+        pose.position.x = offset[0] + rng.random_sample() / translation_scale
+        pose.position.y = offset[1] + rng.random_sample() / translation_scale
+        pose.position.z = offset[2] + rng.random_sample() / translation_scale
 
         # Convert to Euler angles, then randomize, then convert back to quarternion
         r = R.from_quat([offset[3], offset[4], offset[5], offset[6]])
         euler_r = r.as_euler('xyz')
-        euler_r[0] += np.random.random_sample() / rotation_scale
-        euler_r[1] += np.random.random_sample() / rotation_scale
-        euler_r[2] += np.random.random_sample() / rotation_scale
+        euler_r[0] += rng.random_sample() / rotation_scale
+        euler_r[1] += rng.random_sample() / rotation_scale
+        euler_r[2] += rng.random_sample() / rotation_scale
         quat_r = R.from_euler(
             'xyz', [euler_r[0], euler_r[1], euler_r[2]]).as_quat()
 
@@ -129,5 +127,5 @@ class PoseUtilities:
         """
         pose_array = [pose.position.x, pose.position.y, pose.position.z]
         pose_array += [pose.orientation.x, pose.orientation.y,
-                       pose.orientation.z, pose.orientation.z]
+                       pose.orientation.z, pose.orientation.w]
         print(pose_array)
