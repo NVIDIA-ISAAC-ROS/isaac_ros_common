@@ -452,11 +452,12 @@ class IsaacROSBaseTest(unittest.TestCase):
             The time in seconds, after which we give up waiting and return.
 
         """
-        end_time = time.time() + timeout_s
-        while time.time() < end_time:
-            SPIN_TIMEOUT = 0.1
-            rclpy.spin_once(self.node, timeout_sec=SPIN_TIMEOUT)
-            if all(len(value) > 0 for value in received_messages.values()):
+        end_time = time.monotonic() + timeout_s
+        while not all(len(value) > 0 for value in received_messages.values()):
+            remaining = end_time - time.monotonic()
+            if remaining > 0:
+                rclpy.spin_once(self.node, timeout_sec=min(0.1, remaining))
+            else:
                 return
 
     def assert_messages_received(self, received_messages: Dict[str, List[any]]):
